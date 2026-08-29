@@ -2,18 +2,25 @@ package com.repolens.shared.exception;
 
 import com.repolens.github.client.GitHubApiException;
 import jakarta.servlet.http.HttpServletRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 
 import java.time.Instant;
 import java.util.stream.Collectors;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    private static final Logger log =
+            LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponse> handleValidationException(
@@ -47,6 +54,22 @@ public class GlobalExceptionHandler {
         );
     }
 
+    @ExceptionHandler({
+            MethodArgumentTypeMismatchException.class,
+            HttpMessageNotReadableException.class
+    })
+    public ResponseEntity<ErrorResponse> handleInvalidRequestException(
+            Exception exception,
+            HttpServletRequest request
+    ) {
+
+        return buildResponse(
+                HttpStatus.BAD_REQUEST,
+                "Request contains an invalid value.",
+                request
+        );
+    }
+
     @ExceptionHandler(RepositoryNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleRepositoryNotFoundException(
             RepositoryNotFoundException exception,
@@ -72,17 +95,36 @@ public class GlobalExceptionHandler {
                 request
         );
     }
+
+    @ExceptionHandler({
+            RepositoryCloneException.class,
+            RepositoryScanException.class
+    })
+    public ResponseEntity<ErrorResponse> handleAnalysisException(
+            Exception exception,
+            HttpServletRequest request
+    ) {
+
+        log.error("Repository analysis failed", exception);
+
+        return buildResponse(
+                HttpStatus.INTERNAL_SERVER_ERROR,
+                "Repository analysis failed.",
+                request
+        );
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleGenericException(
             Exception exception,
             HttpServletRequest request
     ) {
 
-        exception.printStackTrace();   // <-- Add this
+        log.error("Unhandled request failure", exception);
 
         return buildResponse(
                 HttpStatus.INTERNAL_SERVER_ERROR,
-                exception.getMessage(), // <-- Show the real message temporarily
+                "An unexpected error occurred.",
                 request
         );
     }

@@ -137,7 +137,7 @@ public class RepositoryController {
 
     @Operation(
             summary = "Get repository details",
-            description = "Returns an imported repository and its latest analysis"
+            description = "Returns an imported repository, legacy analysis, and latest snapshot analysis when available"
     )
     @ApiResponses({
             @ApiResponse(

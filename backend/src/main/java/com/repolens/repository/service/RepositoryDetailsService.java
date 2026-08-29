@@ -8,7 +8,7 @@ import com.repolens.repository.domain.GitRepository;
 import com.repolens.repository.persistence.GitRepositoryRepository;
 import com.repolens.repository.web.dto.RepositoryDetailsResponse;
 import com.repolens.repository.mapper.RepositoryDetailsResponseMapper;
-import jakarta.persistence.EntityNotFoundException;
+import com.repolens.shared.exception.RepositoryNotFoundException;
 import org.springframework.stereotype.Service;
 
 import java.util.UUID;
@@ -38,7 +38,7 @@ public class RepositoryDetailsService {
         GitRepository repository = repositoryRepository
                 .findById(repositoryId)
                 .orElseThrow(() ->
-                        new EntityNotFoundException(
+                        new RepositoryNotFoundException(
                                 "Repository not found: " + repositoryId
                         )
                 );

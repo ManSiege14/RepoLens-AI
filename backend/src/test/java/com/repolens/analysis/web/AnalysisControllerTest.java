@@ -9,6 +9,7 @@ import com.repolens.analysis.model.RepositoryAnalysis;
 import com.repolens.analysis.service.RepositoryAnalysisService;
 import com.repolens.analysis.web.dto.AnalyzeRepositoryRequest;
 import com.repolens.analysis.web.mapper.RepositoryAnalysisResponseMapper;
+import com.repolens.shared.exception.RepositoryCloneException;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -86,9 +87,40 @@ class AnalysisControllerTest {
         mockMvc.perform(post("/api/analysis")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("must not be blank"))
+                .andExpect(jsonPath("$.path").value("/api/analysis"));
 
         verify(repositoryAnalysisService, never())
                 .analyze(anyString());
+    }
+
+    @Test
+    void shouldReturnSafeErrorWhenAnalysisFails() throws Exception {
+        String repositoryUrl = "https://github.com/example/demo";
+
+        when(repositoryAnalysisService.analyze(repositoryUrl))
+                .thenThrow(new RepositoryCloneException(
+                        "clone failed: secret upstream detail"
+                ));
+
+        mockMvc.perform(post("/api/analysis")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                new AnalyzeRepositoryRequest(repositoryUrl)
+                        )))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.status").value(500))
+                .andExpect(
+                        jsonPath("$.message")
+                                .value("Repository analysis failed.")
+                )
+                .andExpect(
+                        jsonPath("$.message")
+                                .value(org.hamcrest.Matchers.not(
+                                        org.hamcrest.Matchers.containsString("secret")
+                                ))
+                );
     }
 }

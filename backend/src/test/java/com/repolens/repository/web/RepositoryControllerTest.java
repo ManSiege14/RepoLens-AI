@@ -1,6 +1,7 @@
 package com.repolens.repository.web;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.repolens.github.client.GitHubApiException;
 import com.repolens.github.model.GitHubRepositoryCoordinates;
 import com.repolens.github.validation.GitHubRepositoryUrlParser;
 import com.repolens.repository.domain.GitRepository;
@@ -11,6 +12,8 @@ import com.repolens.repository.web.dto.AnalysisDetailsResponse;
 import com.repolens.repository.web.dto.ImportRepositoryRequest;
 import com.repolens.repository.web.dto.RepositoryDetailsResponse;
 import com.repolens.repository.web.dto.RepositorySnapshotAnalysisResponse;
+import com.repolens.shared.exception.InvalidGitHubUrlException;
+import com.repolens.shared.exception.RepositoryNotFoundException;
 import com.repolens.shared.web.mapper.PagedResponseMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -118,9 +121,109 @@ class RepositoryControllerTest {
                                         objectMapper.writeValueAsString(request)
                                 )
                 )
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("must not be blank"))
+                .andExpect(jsonPath("$.path").value("/api/repositories/import"));
 
         verifyNoInteractions(repositoryService);
+    }
+
+    @Test
+    void shouldReturnBadRequestForInvalidGitHubUrl() throws Exception {
+
+        ImportRepositoryRequest request =
+                new ImportRepositoryRequest("https://example.com/repository");
+
+        when(gitHubRepositoryUrlParser.parse(request.url()))
+                .thenThrow(new InvalidGitHubUrlException(
+                        "Invalid GitHub repository URL."
+                ));
+
+        mockMvc.perform(
+                        post("/api/repositories/import")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        objectMapper.writeValueAsString(request)
+                                )
+                )
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(
+                        jsonPath("$.message")
+                                .value("Invalid GitHub repository URL.")
+                );
+    }
+
+    @Test
+    void shouldReturnNotFoundWhenGitHubRepositoryDoesNotExist()
+            throws Exception {
+
+        ImportRepositoryRequest request = createRequest();
+        GitHubRepositoryCoordinates coordinates = createCoordinates();
+
+        when(gitHubRepositoryUrlParser.parse(request.url()))
+                .thenReturn(coordinates);
+        when(repositoryService.importRepository(coordinates))
+                .thenThrow(new RepositoryNotFoundException(
+                        "GitHub repository 'octocat/Hello-World' was not found."
+                ));
+
+        mockMvc.perform(
+                        post("/api/repositories/import")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        objectMapper.writeValueAsString(request)
+                                )
+                )
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(
+                        jsonPath("$.message")
+                                .value("GitHub repository 'octocat/Hello-World' was not found.")
+                );
+    }
+
+    @Test
+    void shouldReturnBadGatewayWhenGitHubApiFails() throws Exception {
+
+        ImportRepositoryRequest request = createRequest();
+        GitHubRepositoryCoordinates coordinates = createCoordinates();
+
+        when(gitHubRepositoryUrlParser.parse(request.url()))
+                .thenReturn(coordinates);
+        when(repositoryService.importRepository(coordinates))
+                .thenThrow(new GitHubApiException("GitHub API returned an error."));
+
+        mockMvc.perform(
+                        post("/api/repositories/import")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        objectMapper.writeValueAsString(request)
+                                )
+                )
+                .andExpect(status().isBadGateway())
+                .andExpect(jsonPath("$.status").value(502))
+                .andExpect(
+                        jsonPath("$.message")
+                                .value("GitHub API returned an error.")
+                );
+    }
+
+    @Test
+    void shouldReturnNotFoundWhenRepositoryDetailsDoNotExist()
+            throws Exception {
+
+        UUID repositoryId = UUID.randomUUID();
+
+        when(repositoryDetailsService.getRepository(repositoryId))
+                .thenThrow(new RepositoryNotFoundException(
+                        "Repository not found: " + repositoryId
+                ));
+
+        mockMvc.perform(get("/api/repositories/{id}", repositoryId))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404));
     }
 
     @Test

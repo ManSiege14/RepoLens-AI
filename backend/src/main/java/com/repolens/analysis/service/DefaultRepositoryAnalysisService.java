@@ -14,6 +14,9 @@ import com.repolens.analysis.scanner.ScannedRepository;
 import com.repolens.analysis.snapshot.RepositorySnapshot;
 import com.repolens.analysis.snapshot.RepositorySnapshotAnalysis;
 import com.repolens.analysis.snapshot.RepositorySnapshotBuilder;
+import com.repolens.analysis.snapshot.persistence.RepositorySnapshotAnalysisEntity;
+import com.repolens.analysis.snapshot.persistence.RepositorySnapshotAnalysisMapper;
+import com.repolens.analysis.snapshot.persistence.RepositorySnapshotAnalysisRepository;
 import com.repolens.repository.domain.GitRepository;
 import com.repolens.repository.persistence.GitRepositoryRepository;
 import org.springframework.stereotype.Service;
@@ -38,6 +41,8 @@ public class DefaultRepositoryAnalysisService
 
     private final RepositorySnapshotBuilder repositorySnapshotBuilder;
     private final RepositoryAnalysisOrchestrator repositoryAnalysisOrchestrator;
+    private final RepositorySnapshotAnalysisRepository snapshotAnalysisRepository;
+    private final RepositorySnapshotAnalysisMapper snapshotAnalysisMapper;
 
     public DefaultRepositoryAnalysisService(
             RepositoryCloner repositoryCloner,
@@ -49,7 +54,9 @@ public class DefaultRepositoryAnalysisService
             GitRepositoryRepository gitRepositoryRepository,
             RepositoryAnalysisRepository repositoryAnalysisRepository,
             RepositorySnapshotBuilder repositorySnapshotBuilder,
-            RepositoryAnalysisOrchestrator repositoryAnalysisOrchestrator
+            RepositoryAnalysisOrchestrator repositoryAnalysisOrchestrator,
+            RepositorySnapshotAnalysisRepository snapshotAnalysisRepository,
+            RepositorySnapshotAnalysisMapper snapshotAnalysisMapper
     ) {
         this.repositoryCloner = repositoryCloner;
         this.fileScanner = fileScanner;
@@ -61,6 +68,8 @@ public class DefaultRepositoryAnalysisService
         this.repositoryAnalysisRepository = repositoryAnalysisRepository;
         this.repositorySnapshotBuilder = repositorySnapshotBuilder;
         this.repositoryAnalysisOrchestrator = repositoryAnalysisOrchestrator;
+        this.snapshotAnalysisRepository = snapshotAnalysisRepository;
+        this.snapshotAnalysisMapper = snapshotAnalysisMapper;
     }
 
     @Override
@@ -71,9 +80,6 @@ public class DefaultRepositoryAnalysisService
 
         /*
          * Existing analysis pipeline.
-         *
-         * Keep this for backward compatibility while the newer
-         * snapshot-analysis pipeline is being integrated.
          */
         ScannedRepository scannedRepository =
                 fileScanner.scan(repositoryPath);
@@ -88,19 +94,6 @@ public class DefaultRepositoryAnalysisService
 
         /*
          * New RepoLens snapshot-analysis pipeline.
-         *
-         * This produces:
-         *
-         * RepositorySnapshotAnalysis
-         * ├── documentation signals
-         * ├── Docker / CI signals
-         * ├── build tools
-         * ├── languages
-         * ├── structure
-         * ├── architecture
-         * └── health
-         *
-         * Persistence will be connected in the next step.
          */
         RepositorySnapshot snapshot =
                 repositorySnapshotBuilder.build(repositoryPath);
@@ -108,11 +101,6 @@ public class DefaultRepositoryAnalysisService
         RepositorySnapshotAnalysis snapshotAnalysis =
                 repositoryAnalysisOrchestrator.analyze(snapshot);
 
-        /*
-         * Prevent the result from being silently optimized away and
-         * make it explicit that this is intentionally transient for
-         * this integration step.
-         */
         if (snapshotAnalysis == null) {
             throw new IllegalStateException(
                     "Repository snapshot analysis must not be null"
@@ -120,7 +108,8 @@ public class DefaultRepositoryAnalysisService
         }
 
         /*
-         * Existing persistence pipeline.
+         * The repository must already exist because analysis results
+         * are persisted against the imported GitRepository.
          */
         GitRepository repository =
                 gitRepositoryRepository
@@ -131,6 +120,37 @@ public class DefaultRepositoryAnalysisService
                                 )
                         );
 
+        /*
+         * Persist snapshot analysis.
+         *
+         * There is a unique repository_id constraint on
+         * repository_snapshot_analysis, so repeated analysis runs
+         * update the existing entity instead of creating duplicates.
+         */
+        RepositorySnapshotAnalysisEntity snapshotAnalysisEntity =
+                snapshotAnalysisRepository
+                        .findByRepository(repository)
+                        .orElseGet(() -> {
+                            RepositorySnapshotAnalysisEntity entity =
+                                    new RepositorySnapshotAnalysisEntity();
+
+                            entity.setRepository(repository);
+
+                            return entity;
+                        });
+
+        snapshotAnalysisEntity.setAnalyzedAt(Instant.now());
+
+        snapshotAnalysisMapper.toEntity(
+                snapshotAnalysis,
+                snapshotAnalysisEntity
+        );
+
+        snapshotAnalysisRepository.save(snapshotAnalysisEntity);
+
+        /*
+         * Existing persistence pipeline.
+         */
         RepositoryAnalysisEntity analysisEntity =
                 repositoryAnalysisRepository
                         .findByRepository(repository)

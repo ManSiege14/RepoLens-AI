@@ -10,14 +10,22 @@ public class RepositorySnapshotAnalysisMapper {
 
     private final ObjectMapper objectMapper;
 
-    public RepositorySnapshotAnalysisMapper(
-            ObjectMapper objectMapper
-    ) {
+    public RepositorySnapshotAnalysisMapper(ObjectMapper objectMapper) {
         this.objectMapper = objectMapper;
     }
 
     public RepositorySnapshotAnalysisEntity toEntity(
             RepositorySnapshotAnalysis analysis
+    ) {
+        return toEntity(
+                analysis,
+                new RepositorySnapshotAnalysisEntity()
+        );
+    }
+
+    public RepositorySnapshotAnalysisEntity toEntity(
+            RepositorySnapshotAnalysis analysis,
+            RepositorySnapshotAnalysisEntity entity
     ) {
         if (analysis == null) {
             throw new IllegalArgumentException(
@@ -25,8 +33,11 @@ public class RepositorySnapshotAnalysisMapper {
             );
         }
 
-        RepositorySnapshotAnalysisEntity entity =
-                new RepositorySnapshotAnalysisEntity();
+        if (entity == null) {
+            throw new IllegalArgumentException(
+                    "Entity must not be null"
+            );
+        }
 
         entity.setReadmePresent(analysis.readmePresent());
         entity.setDockerPresent(analysis.dockerPresent());

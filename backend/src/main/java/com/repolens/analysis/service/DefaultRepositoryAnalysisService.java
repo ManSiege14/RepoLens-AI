@@ -19,16 +19,24 @@ import com.repolens.analysis.snapshot.persistence.RepositorySnapshotAnalysisMapp
 import com.repolens.analysis.snapshot.persistence.RepositorySnapshotAnalysisRepository;
 import com.repolens.repository.domain.GitRepository;
 import com.repolens.repository.persistence.GitRepositoryRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.Comparator;
 
 @Service
 @Transactional
 public class DefaultRepositoryAnalysisService
         implements RepositoryAnalysisService {
+
+    private static final Logger log =
+            LoggerFactory.getLogger(DefaultRepositoryAnalysisService.class);
 
     private final RepositoryCloner repositoryCloner;
     private final FileScanner fileScanner;
@@ -78,99 +86,136 @@ public class DefaultRepositoryAnalysisService
         Path repositoryPath =
                 repositoryCloner.cloneRepository(repositoryUrl);
 
-        /*
-         * Existing analysis pipeline.
-         */
-        ScannedRepository scannedRepository =
-                fileScanner.scan(repositoryPath);
+        try {
 
-        RepositoryAnalysis analysis =
-                new RepositoryAnalysis(
-                        buildToolDetector.detect(scannedRepository),
-                        frameworkDetector.detect(scannedRepository),
-                        infrastructureDetector.detect(scannedRepository),
-                        languageDetector.detect(scannedRepository)
+            /*
+             * Existing analysis pipeline.
+             */
+            ScannedRepository scannedRepository =
+                    fileScanner.scan(repositoryPath);
+
+            RepositoryAnalysis analysis =
+                    new RepositoryAnalysis(
+                            buildToolDetector.detect(scannedRepository),
+                            frameworkDetector.detect(scannedRepository),
+                            infrastructureDetector.detect(scannedRepository),
+                            languageDetector.detect(scannedRepository)
+                    );
+
+            /*
+             * New RepoLens snapshot-analysis pipeline.
+             */
+            RepositorySnapshot snapshot =
+                    repositorySnapshotBuilder.build(repositoryPath);
+
+            RepositorySnapshotAnalysis snapshotAnalysis =
+                    repositoryAnalysisOrchestrator.analyze(snapshot);
+
+            if (snapshotAnalysis == null) {
+                throw new IllegalStateException(
+                        "Repository snapshot analysis must not be null"
                 );
+            }
 
-        /*
-         * New RepoLens snapshot-analysis pipeline.
-         */
-        RepositorySnapshot snapshot =
-                repositorySnapshotBuilder.build(repositoryPath);
+            /*
+             * The repository must already exist because analysis results
+             * are persisted against the imported GitRepository.
+             */
+            GitRepository repository =
+                    gitRepositoryRepository
+                            .findByHtmlUrl(repositoryUrl)
+                            .orElseThrow(() ->
+                                    new IllegalArgumentException(
+                                            "Repository must be imported before analysis."
+                                    )
+                            );
 
-        RepositorySnapshotAnalysis snapshotAnalysis =
-                repositoryAnalysisOrchestrator.analyze(snapshot);
+            /*
+             * Persist snapshot analysis.
+             *
+             * There is a unique repository_id constraint on
+             * repository_snapshot_analysis, so repeated analysis runs
+             * update the existing entity instead of creating duplicates.
+             */
+            RepositorySnapshotAnalysisEntity snapshotAnalysisEntity =
+                    snapshotAnalysisRepository
+                            .findByRepository(repository)
+                            .orElseGet(() -> {
+                                RepositorySnapshotAnalysisEntity entity =
+                                        new RepositorySnapshotAnalysisEntity();
 
-        if (snapshotAnalysis == null) {
-            throw new IllegalStateException(
-                    "Repository snapshot analysis must not be null"
+                                entity.setRepository(repository);
+
+                                return entity;
+                            });
+
+            snapshotAnalysisEntity.setAnalyzedAt(Instant.now());
+
+            snapshotAnalysisMapper.toEntity(
+                    snapshotAnalysis,
+                    snapshotAnalysisEntity
             );
+
+            snapshotAnalysisRepository.save(snapshotAnalysisEntity);
+
+            /*
+             * Existing persistence pipeline.
+             */
+            RepositoryAnalysisEntity analysisEntity =
+                    repositoryAnalysisRepository
+                            .findByRepository(repository)
+                            .orElseGet(() -> {
+                                RepositoryAnalysisEntity entity =
+                                        new RepositoryAnalysisEntity();
+
+                                entity.setRepository(repository);
+
+                                return entity;
+                            });
+
+            analysisEntity.setAnalyzedAt(Instant.now());
+            analysisEntity.setBuildTools(analysis.buildTools());
+            analysisEntity.setFrameworks(analysis.frameworks());
+            analysisEntity.setInfrastructure(analysis.infrastructure());
+            analysisEntity.setLanguages(analysis.languages());
+
+            repositoryAnalysisRepository.save(analysisEntity);
+
+            return analysis;
+
+        } finally {
+
+            deleteRepositoryDirectory(repositoryPath);
+        }
+    }
+
+    private void deleteRepositoryDirectory(Path repositoryPath) {
+
+        if (repositoryPath == null || !Files.exists(repositoryPath)) {
+            return;
         }
 
-        /*
-         * The repository must already exist because analysis results
-         * are persisted against the imported GitRepository.
-         */
-        GitRepository repository =
-                gitRepositoryRepository
-                        .findByHtmlUrl(repositoryUrl)
-                        .orElseThrow(() ->
-                                new IllegalArgumentException(
-                                        "Repository must be imported before analysis."
-                                )
-                        );
+       try (var paths = Files.walk(repositoryPath)) {
 
-        /*
-         * Persist snapshot analysis.
-         *
-         * There is a unique repository_id constraint on
-         * repository_snapshot_analysis, so repeated analysis runs
-         * update the existing entity instead of creating duplicates.
-         */
-        RepositorySnapshotAnalysisEntity snapshotAnalysisEntity =
-                snapshotAnalysisRepository
-                        .findByRepository(repository)
-                        .orElseGet(() -> {
-                            RepositorySnapshotAnalysisEntity entity =
-                                    new RepositorySnapshotAnalysisEntity();
+    paths.sorted(Comparator.reverseOrder())
+            .forEach(path -> {
+                try {
+                    Files.deleteIfExists(path);
+                } catch (IOException e) {
+                    log.warn(
+                            "Failed to delete temporary repository path: {}",
+                            path,
+                            e
+                    );
+                }
+            });
 
-                            entity.setRepository(repository);
-
-                            return entity;
-                        });
-
-        snapshotAnalysisEntity.setAnalyzedAt(Instant.now());
-
-        snapshotAnalysisMapper.toEntity(
-                snapshotAnalysis,
-                snapshotAnalysisEntity
-        );
-
-        snapshotAnalysisRepository.save(snapshotAnalysisEntity);
-
-        /*
-         * Existing persistence pipeline.
-         */
-        RepositoryAnalysisEntity analysisEntity =
-                repositoryAnalysisRepository
-                        .findByRepository(repository)
-                        .orElseGet(() -> {
-                            RepositoryAnalysisEntity entity =
-                                    new RepositoryAnalysisEntity();
-
-                            entity.setRepository(repository);
-
-                            return entity;
-                        });
-
-        analysisEntity.setAnalyzedAt(Instant.now());
-        analysisEntity.setBuildTools(analysis.buildTools());
-        analysisEntity.setFrameworks(analysis.frameworks());
-        analysisEntity.setInfrastructure(analysis.infrastructure());
-        analysisEntity.setLanguages(analysis.languages());
-
-        repositoryAnalysisRepository.save(analysisEntity);
-
-        return analysis;
+} catch (IOException e) {
+            log.warn(
+                    "Failed to clean temporary repository directory: {}",
+                    repositoryPath,
+                    e
+            );
+        }
     }
 }

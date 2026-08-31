@@ -4,9 +4,9 @@ services:
     container_name: repolens-postgres
 
     environment:
-      POSTGRES_DB: repolens
-      POSTGRES_USER: repolens
-      POSTGRES_PASSWORD: repolens
+      POSTGRES_DB: ${POSTGRES_DB:-repolens}
+      POSTGRES_USER: ${POSTGRES_USER:-repolens}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-repolens}
 
     ports:
       - "5432:5432"
@@ -15,7 +15,7 @@ services:
       - repolens-postgres-data:/var/lib/postgresql/data
 
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U repolens -d repolens"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-repolens} -d $${POSTGRES_DB:-repolens}"]
       interval: 5s
       timeout: 5s
       retries: 10

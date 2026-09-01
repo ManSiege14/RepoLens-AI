@@ -22,6 +22,7 @@ public class JGitRepositoryCloner implements RepositoryCloner {
             try (Git git = Git.cloneRepository()
                     .setURI(repositoryUrl)
                     .setDirectory(tempDirectory.toFile())
+                    .setTimeout(300)
                     .call()) {
 
                 return tempDirectory;

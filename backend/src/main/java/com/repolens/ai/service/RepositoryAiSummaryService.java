@@ -15,6 +15,7 @@ import com.repolens.shared.exception.RepositoryNotFoundException;
 import com.repolens.shared.exception.SnapshotAnalysisRequiredException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.client.RestClientException;
 
 import java.util.List;
 import java.util.UUID;
@@ -68,6 +69,11 @@ public class RepositoryAiSummaryService {
                     nullToEmpty(summary.strengths()),
                     nullToEmpty(summary.concerns()),
                     nullToEmpty(summary.recommendations())
+            );
+        } catch (RestClientException exception) {
+            throw new AiSummaryFailedException(
+                    "Gemini could not generate a summary. Check the backend's Gemini model and credentials.",
+                    exception
             );
         } catch (IllegalStateException exception) {
             String message = exception.getMessage() == null

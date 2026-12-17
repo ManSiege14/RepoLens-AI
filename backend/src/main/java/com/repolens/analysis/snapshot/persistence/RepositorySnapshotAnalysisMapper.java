@@ -2,8 +2,14 @@ package com.repolens.analysis.snapshot.persistence;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.repolens.analysis.architecture.ArchitectureAnalysis;
+import com.repolens.analysis.health.RepositoryHealthAnalysis;
 import com.repolens.analysis.snapshot.RepositorySnapshotAnalysis;
+import com.repolens.analysis.snapshot.RepositoryStructure;
 import org.springframework.stereotype.Component;
+
+import java.util.List;
+import java.util.Set;
 
 @Component
 public class RepositorySnapshotAnalysisMapper {
@@ -87,6 +93,58 @@ public class RepositorySnapshotAnalysisMapper {
         return entity;
     }
 
+    public RepositorySnapshotAnalysis fromEntity(
+            RepositorySnapshotAnalysisEntity entity
+    ) {
+        if (entity == null) {
+            throw new IllegalArgumentException("Entity must not be null");
+        }
+
+        ArchitectureAnalysis architecture = readJson(
+                entity.getArchitectureData(),
+                ArchitectureAnalysis.class
+        );
+
+        if (architecture == null) {
+            architecture = new ArchitectureAnalysis(
+                    entity.getPrimaryArchitecture(),
+                    List.of(),
+                    List.of()
+            );
+        }
+
+        RepositoryHealthAnalysis health = readJson(
+                entity.getHealthData(),
+                RepositoryHealthAnalysis.class
+        );
+
+        if (health == null) {
+            health = new RepositoryHealthAnalysis(
+                    entity.getHealthScore(),
+                    entity.getHealthGrade(),
+                    List.of()
+            );
+        }
+
+        return new RepositorySnapshotAnalysis(
+                entity.isReadmePresent(),
+                entity.isDockerPresent(),
+                entity.isGithubActionsPresent(),
+                entity.isLicensePresent(),
+                entity.getBuildTools() == null ? Set.of() : Set.copyOf(entity.getBuildTools()),
+                entity.getLanguages() == null ? Set.of() : Set.copyOf(entity.getLanguages()),
+                new RepositoryStructure(
+                        entity.getTotalFiles(),
+                        entity.getTotalDirectories(),
+                        entity.getSourceFiles(),
+                        entity.getDocumentationFiles(),
+                        entity.getConfigurationFiles()
+                ),
+                architecture,
+                health
+        );
+    }
+
     private String writeJson(Object value) {
         try {
             return objectMapper.writeValueAsString(value);
@@ -95,6 +153,18 @@ public class RepositorySnapshotAnalysisMapper {
                     "Failed to serialize snapshot analysis",
                     exception
             );
+        }
+    }
+
+    private <T> T readJson(String raw, Class<T> type) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+
+        try {
+            return objectMapper.readValue(raw, type);
+        } catch (JsonProcessingException exception) {
+            return null;
         }
     }
 }

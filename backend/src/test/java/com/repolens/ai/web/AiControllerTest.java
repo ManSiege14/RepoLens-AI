@@ -86,7 +86,8 @@ class AiControllerTest {
         AiController controller =
                 new AiController(
                         aiService,
-                        List.of(gemini, openAi)
+                        List.of(gemini, openAi),
+                        null
                 );
 
         AiStatusResponse response =

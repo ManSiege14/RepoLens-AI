@@ -83,6 +83,43 @@ public class GlobalExceptionHandler {
         );
     }
 
+    @ExceptionHandler(SnapshotAnalysisRequiredException.class)
+    public ResponseEntity<ErrorResponse> handleSnapshotAnalysisRequiredException(
+            SnapshotAnalysisRequiredException exception,
+            HttpServletRequest request
+    ) {
+        return buildResponse(
+                HttpStatus.BAD_REQUEST,
+                exception.getMessage(),
+                request
+        );
+    }
+
+    @ExceptionHandler(AiUnavailableException.class)
+    public ResponseEntity<ErrorResponse> handleAiUnavailableException(
+            AiUnavailableException exception,
+            HttpServletRequest request
+    ) {
+        return buildResponse(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                exception.getMessage(),
+                request
+        );
+    }
+
+    @ExceptionHandler(AiSummaryFailedException.class)
+    public ResponseEntity<ErrorResponse> handleAiSummaryFailedException(
+            AiSummaryFailedException exception,
+            HttpServletRequest request
+    ) {
+        log.error("AI summary generation failed", exception);
+        return buildResponse(
+                HttpStatus.BAD_GATEWAY,
+                exception.getMessage(),
+                request
+        );
+    }
+
     @ExceptionHandler(GitHubApiException.class)
     public ResponseEntity<ErrorResponse> handleGitHubApiException(
             GitHubApiException exception,

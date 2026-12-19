@@ -77,6 +77,17 @@ export async function apiFetch<T>(
   }
 
   if (!response.ok) {
+    if (typeof window === "undefined") {
+      // Log only the origin and route. Credentials and response bodies stay out of logs.
+      console.error("RepoLens upstream request failed", {
+        origin: new URL(baseUrl).origin,
+        path: new URL(url).pathname,
+        status: response.status,
+        retryAfter: response.headers.get("retry-after"),
+        upstreamServer: response.headers.get("server"),
+        renderRequestId: response.headers.get("rndr-id"),
+      });
+    }
     const message = await parseErrorResponse(response);
     throw new ApiError(response.status, message, path);
   }

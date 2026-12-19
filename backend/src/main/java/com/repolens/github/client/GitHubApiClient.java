@@ -79,6 +79,35 @@ public class GitHubApiClient {
             return response;
 
         } catch (RestClientResponseException exception) {
+            var headers = exception.getResponseHeaders();
+            String remaining = headers == null ? null : headers.getFirst("X-RateLimit-Remaining");
+            String reset = headers == null ? null : headers.getFirst("X-RateLimit-Reset");
+            String retry = headers == null ? null : headers.getFirst("Retry-After");
+            log.warn("GitHub repository lookup failed: status={}, remaining={}, reset={}, retryAfter={}",
+                    exception.getStatusCode().value(), remaining, reset, retry);
+
+            if (exception.getStatusCode().value() == 401) {
+                throw new GitHubApiException(
+                        "GitHub rejected the backend token. Update GITHUB_TOKEN in Render and redeploy.",
+                        exception
+                );
+            }
+
+            if (exception.getStatusCode().value() == 429
+                    || (exception.getStatusCode().value() == 403
+                    && ("0".equals(remaining) || retry != null))) {
+                throw new GitHubApiException(
+                        "GitHub rate limit reached. Wait before retrying. Configure a valid GITHUB_TOKEN on the backend for public repository imports.",
+                        exception
+                );
+            }
+
+            if (exception.getStatusCode().value() == 403) {
+                throw new GitHubApiException(
+                        "GitHub refused access. Check the backend token permissions and any GitHub usage restrictions.",
+                        exception
+                );
+            }
 
             if (exception.getStatusCode() == HttpStatus.NOT_FOUND) {
                 throw new RepositoryNotFoundException(
@@ -91,7 +120,8 @@ public class GitHubApiClient {
             }
 
             throw new GitHubApiException(
-                    "GitHub API returned an error.",
+                    "GitHub API returned HTTP " + exception.getStatusCode().value()
+                            + ". Try importing again in a moment.",
                     exception
             );
 

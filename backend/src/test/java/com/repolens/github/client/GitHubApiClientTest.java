@@ -121,6 +121,22 @@ class GitHubApiClientTest {
         );
     }
 
+    @Test
+    void identifiesInvalidTokenWithoutIncludingTheToken() {
+        mockWebServer.enqueue(new MockResponse().setResponseCode(401));
+        var error = assertThrows(GitHubApiException.class, () -> client.getRepository(coordinates()));
+        assertTrue(error.getMessage().contains("GITHUB_TOKEN"));
+        assertFalse(error.getMessage().contains("test-token"));
+    }
+
+    @Test
+    void identifiesAnExhaustedGitHubQuota() {
+        mockWebServer.enqueue(new MockResponse().setResponseCode(403)
+                .addHeader("X-RateLimit-Remaining", "0"));
+        var error = assertThrows(GitHubApiException.class, () -> client.getRepository(coordinates()));
+        assertTrue(error.getMessage().contains("rate limit"));
+    }
+
     private GitHubRepositoryCoordinates coordinates() {
         return new GitHubRepositoryCoordinates(
                 "test-owner",

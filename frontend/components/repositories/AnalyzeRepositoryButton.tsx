@@ -52,18 +52,24 @@ export function AnalyzeRepositoryButton({repositoryId, hasExistingAnalysis}: {
       }
     });
   }
-  return <section className="space-y-3 rounded-lg border border-border p-4">
-    <h2 className="font-semibold">Analysis history</h2>
+  const latest = runs.find(run => run.available);
+  return <section className="space-y-4 rounded-xl border border-border bg-surface p-5">
+    <div className="flex flex-wrap items-center justify-between gap-4">
+    <div><h2 className="font-semibold">Repository analysis</h2><p className="mt-1 text-sm text-muted">Scan your project and explore the findings.</p></div>
+    <div className="flex flex-wrap items-center gap-3">
+    {latest && <Link className="rounded-lg border border-border px-4 py-2 text-sm font-medium hover:border-accent hover:text-accent" href={`/reports/${latest.id}`}>View & share report</Link>}
     <Button onClick={analyze} disabled={active || pending}>
         {active ? "Analysis in progress" : runs[0]?.status === "FAILED" ? "Retry analysis" : hasExistingAnalysis ? "Re-run analysis" : "Analyze repository"}
     </Button>
+    </div></div>
     {error && <p role="alert">{error} <button className="underline" onClick={() => refresh(n => n + 1)}>Refresh history</button></p>}
-    <ul aria-live="polite" className="space-y-2 text-sm">
+    <details className="border-t border-border pt-3"><summary className="cursor-pointer text-sm text-muted">Analysis history ({runs.length})</summary>
+    <ul aria-live="polite" className="mt-3 max-h-64 space-y-2 overflow-y-auto text-sm">
       {runs.map(run => <li key={run.id}>
         {new Date(run.created_at).toLocaleString()} · {run.status.toLowerCase()}{" "}
         {run.available && run.commit_sha && <Link className="text-accent underline" href={`/reports/${run.id}`}>Report · {run.commit_sha.slice(0, 8)}</Link>}
         {run.failure_message && <span> · {run.failure_message}</span>}
       </li>)}
-    </ul>
+    </ul></details>
   </section>;
 }

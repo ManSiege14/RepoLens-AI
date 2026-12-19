@@ -52,12 +52,7 @@ body {
   outline-offset: 2px;
 }
 
-.app-grid {
-  background-image:
-    linear-gradient(to right, rgb(255 255 255 / 0.025) 1px, transparent 1px),
-    linear-gradient(to bottom, rgb(255 255 255 / 0.025) 1px, transparent 1px);
-  background-size: 48px 48px;
-}
+.app-grid { background: var(--background); }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
@@ -72,3 +67,16 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+.repository-details > #overview,
+.repository-details > .technology-grid,
+.repository-details > #structure,
+.repository-details > #architecture,
+.repository-details > #health,
+.repository-details > #ai-summary { display: none; }
+.repository-details[data-view="overview"] > #overview,
+.repository-details[data-view="stack"] > .technology-grid { display: grid; }
+.repository-details[data-view="structure"] > #structure,
+.repository-details[data-view="structure"] > #architecture,
+.repository-details[data-view="health"] > #health,
+.repository-details[data-view="ai-summary"] > #ai-summary { display: block; }

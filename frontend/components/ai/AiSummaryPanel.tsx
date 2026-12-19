@@ -41,21 +41,19 @@ export function AiSummaryPanel({
     <div className="space-y-4">
       {!aiStatus && (
         <Alert tone="warning" title="AI status unavailable">
-          The backend did not return provider status. Summary generation may fail until
-          GET /api/ai/status succeeds.
+          We could not check summary availability. Refresh the page to try again.
         </Alert>
       )}
 
       {aiStatus && !aiAvailable && (
         <Alert tone="warning" title="AI is disabled">
-          No provider is available. Enable GEMINI_ENABLED and GEMINI_API_KEY on the
-          backend. RepoLens does not invent summaries in the UI.
+          AI summaries are currently unavailable. Please try again later.
         </Alert>
       )}
 
       {!hasSnapshot && (
         <Alert tone="info">
-          AI summaries use snapshot analysis facts only. Run analysis first.
+          Analyze this repository first to generate a summary.
         </Alert>
       )}
 
@@ -68,10 +66,7 @@ export function AiSummaryPanel({
         >
           {isPending ? "Generating…" : "Generate AI summary"}
         </Button>
-        <p className="text-xs text-muted">
-          Calls POST /api/ai/summary with this repository id. Output is whatever the
-          provider returns.
-        </p>
+
       </div>
 
       {error && (
@@ -93,14 +88,7 @@ export function AiSummaryPanel({
 }
 
 function SummaryList({ title, items }: { title: string; items: string[] }) {
-  if (!items?.length) {
-    return (
-      <div>
-        <p className="text-xs font-medium uppercase tracking-wide text-muted">{title}</p>
-        <p className="mt-1 text-sm text-muted">None returned by the provider.</p>
-      </div>
-    );
-  }
+  if (!items?.length) return null;
 
   return (
     <div>

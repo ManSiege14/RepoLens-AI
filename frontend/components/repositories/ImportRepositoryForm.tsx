@@ -67,8 +67,7 @@ export function ImportRepositoryForm({ compact = false }: ImportRepositoryFormPr
           <CardHeader>
             <CardTitle>Import repository</CardTitle>
             <CardDescription>
-              Public GitHub URL only. If the repository is already imported, metadata is
-              refreshed instead of creating a duplicate.
+              Paste a public GitHub URL to add a project to your catalog.
             </CardDescription>
           </CardHeader>
         )}

@@ -17,9 +17,8 @@ export default async function DashboardPage() {
     return (
       <div className="space-y-6">
         <PageHeader />
-        <Alert tone="warning" title="API not configured">
-          Set NEXT_PUBLIC_API_BASE_URL to your RepoLens backend, for example
-          http://localhost:8080 for local development.
+        <Alert tone="warning" title="Service unavailable">
+          The service is not configured yet. Please check again later.
         </Alert>
       </div>
     );
@@ -80,8 +79,7 @@ export default async function DashboardPage() {
               Recently updated imports
             </h2>
             <p className="mt-0.5 text-sm text-muted">
-              Sorted by last metadata update from import. The list API does not include
-              analysis status.
+              Your most recently updated repositories.
             </p>
           </div>
           <Link

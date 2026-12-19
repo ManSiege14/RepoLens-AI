@@ -39,8 +39,8 @@ export default async function RepositoriesPage({
     return (
       <div className="space-y-6">
         <Header />
-        <Alert tone="warning" title="API not configured">
-          Set NEXT_PUBLIC_API_BASE_URL before listing repositories.
+        <Alert tone="warning" title="Service unavailable">
+          The service is not configured yet. Please check again later.
         </Alert>
       </div>
     );

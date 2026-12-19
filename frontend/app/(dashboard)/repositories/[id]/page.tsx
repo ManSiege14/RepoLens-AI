@@ -37,9 +37,9 @@ export default async function RepositoryDetailsPage({
 
   if (!isApiConfigured()) {
     return (
-      <Alert tone="warning" title="API not configured">
-        Set NEXT_PUBLIC_API_BASE_URL to load repository details.
-      </Alert>
+      <Alert tone="warning" title="Service unavailable">
+        The service is not configured yet. Please check again later.
+        </Alert>
     );
   }
 

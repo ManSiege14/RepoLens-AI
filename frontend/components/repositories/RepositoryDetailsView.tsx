@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { AnalyzeRepositoryButton } from "@/components/repositories/AnalyzeRepositoryButton";
 import { RepositorySectionNav } from "@/components/repositories/RepositorySectionNav";
 import { AiSummaryPanel } from "@/components/ai/AiSummaryPanel";
@@ -26,6 +26,7 @@ export function RepositoryDetailsView({
   repository,
   aiStatus,
 }: RepositoryDetailsViewProps) {
+  const [view, setView] = useState("overview");
   const analysis = repository.analysis;
   const snapshot = repository.snapshotAnalysis;
   const architecture = parseArchitectureData(snapshot?.architectureData);
@@ -34,7 +35,7 @@ export function RepositoryDetailsView({
   const healthScore = health?.score ?? snapshot?.healthScore ?? 0;
 
   return (
-    <div className="space-y-6">
+    <div className="repository-details space-y-6" data-view={view}>
       <header className="space-y-3">
         <p className="text-xs text-muted">
           <Link href="/repositories" className="hover:text-foreground">
@@ -66,13 +67,13 @@ export function RepositoryDetailsView({
         hasExistingAnalysis={analyzed}
       />
 
-      <RepositorySectionNav />
+      <RepositorySectionNav selected={view} onSelect={setView} />
 
       <section id="overview" className="grid scroll-mt-16 gap-4 md:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle>Overview</CardTitle>
-            <CardDescription>GitHub metadata stored at import time</CardDescription>
+            <CardDescription>Repository at a glance</CardDescription>
           </CardHeader>
           <CardContent>
             <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
@@ -102,13 +103,12 @@ export function RepositoryDetailsView({
           <CardHeader>
             <CardTitle>Latest analysis</CardTitle>
             <CardDescription>
-              The backend stores one stack analysis and one snapshot per repository.
-              There is no analysis history list.
+              Your latest scan. Open a saved report above to explore earlier results.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3 text-sm text-muted">
             <p>
-              Stack analysis:{" "}
+              Technology scan:{" "}
               <span className="text-foreground">
                 {analysis
                   ? `completed ${formatDateTime(analysis.analyzedAt)}`
@@ -116,7 +116,7 @@ export function RepositoryDetailsView({
               </span>
             </p>
             <p>
-              Snapshot analysis:{" "}
+              Repository scan:{" "}
               <span className="text-foreground">
                 {snapshot
                   ? `completed ${formatDateTime(snapshot.analyzedAt)}`
@@ -133,10 +133,10 @@ export function RepositoryDetailsView({
         </Card>
       </section>
 
-      <Section
-        id="languages"
+      <div className="technology-grid grid gap-4 md:grid-cols-2">
+      <Section id="languages"
         title="Languages"
-        description="Detected from the cloned repository"
+        description="Languages in this project"
       >
         <TagList
           values={uniqueSorted(analysis?.languages ?? snapshot?.languages)}
@@ -145,18 +145,18 @@ export function RepositoryDetailsView({
         />
       </Section>
 
-      <Section id="frameworks" title="Frameworks" description="From stack analysis">
+      <Section id="frameworks" title="Frameworks" description="">
         <TagList
           values={uniqueSorted(analysis?.frameworks)}
           category="framework"
-          empty="No frameworks detected. Frameworks come from stack analysis, not snapshot analysis."
+          empty="No frameworks detected."
         />
       </Section>
 
       <Section
         id="build-tools"
         title="Build tools"
-        description="From stack and snapshot analysis"
+        description=""
       >
         <TagList
           values={uniqueSorted([
@@ -171,7 +171,7 @@ export function RepositoryDetailsView({
       <Section
         id="infrastructure"
         title="Infrastructure"
-        description="From stack analysis"
+        description=""
       >
         <TagList
           values={uniqueSorted(analysis?.infrastructure)}
@@ -180,10 +180,10 @@ export function RepositoryDetailsView({
         />
       </Section>
 
-      <Section
-        id="structure"
+      </div>
+      <Section id="structure"
         title="Repository structure"
-        description="File and documentation counts from snapshot analysis"
+        description="Source code, documentation and configuration"
       >
         {snapshot ? (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
@@ -209,7 +209,7 @@ export function RepositoryDetailsView({
       <Section
         id="architecture"
         title="Architecture"
-        description="Signals from snapshot analysis. JSON is parsed when the backend provides it."
+        description="Patterns identified in the project structure"
       >
         {snapshot ? (
           <div className="space-y-4">
@@ -247,14 +247,14 @@ export function RepositoryDetailsView({
             )}
           </div>
         ) : (
-          <p className="text-sm text-muted">Architecture insights appear after snapshot analysis.</p>
+          <p className="text-sm text-muted">Architecture insights appear after analysis.</p>
         )}
       </Section>
 
       <Section
         id="health"
         title="Health"
-        description="Heuristic score from snapshot analysis"
+        description="Project signals across documentation, tooling and structure"
       >
         {snapshot ? (
           <div className="space-y-4">
@@ -290,14 +290,14 @@ export function RepositoryDetailsView({
             )}
           </div>
         ) : (
-          <p className="text-sm text-muted">Health scoring appears after snapshot analysis.</p>
+          <p className="text-sm text-muted">Health scoring appears after analysis.</p>
         )}
       </Section>
 
       <Section
         id="ai-summary"
         title="AI summary"
-        description="Generated from snapshot facts. Not shown unless the backend returns a summary."
+        description="Strengths, concerns and next steps based on the latest analysis"
       >
         <AiSummaryPanel
           repositoryId={repository.id}
@@ -324,7 +324,7 @@ function Section({
     <Card as="section" id={id} className="scroll-mt-16">
       <CardHeader>
         <CardTitle>{title}</CardTitle>
-        <CardDescription>{description}</CardDescription>
+        {description && <CardDescription>{description}</CardDescription>}
       </CardHeader>
       <CardContent>{children}</CardContent>
     </Card>

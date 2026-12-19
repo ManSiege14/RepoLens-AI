@@ -23,8 +23,8 @@ export default async function AiStatusPage() {
     return (
       <div className="space-y-6">
         <Header />
-        <Alert tone="warning" title="API not configured">
-          Set NEXT_PUBLIC_API_BASE_URL to load AI provider status.
+        <Alert tone="warning" title="Service unavailable">
+          The service is not configured yet. Please check again later.
         </Alert>
       </div>
     );
@@ -61,8 +61,7 @@ export default async function AiStatusPage() {
         <CardHeader>
           <CardTitle>Provider availability</CardTitle>
           <CardDescription>
-            From GET /api/ai/status. Summaries are generated on a repository page
-            via POST /api/ai/summary after snapshot analysis exists.
+            Generate a summary from any analyzed repository in your catalog.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -89,8 +88,7 @@ export default async function AiStatusPage() {
           )}
           {!status.aiAvailable && (
             <Alert tone="warning">
-              Enable a provider on the backend (for example GEMINI_ENABLED and
-              GEMINI_API_KEY). The UI does not fabricate summaries.
+              AI summaries are currently unavailable. Please check again later.
             </Alert>
           )}
         </CardContent>
@@ -104,7 +102,7 @@ function Header() {
     <header>
       <h1 className="text-2xl font-semibold tracking-tight text-foreground">AI status</h1>
       <p className="mt-1 text-sm text-muted">
-        Live provider state from the RepoLens API. Summaries are not cached in the UI.
+        Check whether AI summaries are ready to use.
       </p>
     </header>
   );

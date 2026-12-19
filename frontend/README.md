@@ -67,4 +67,4 @@ AI summaries are generated only when a provider is available. The UI never inven
 4. Inspect languages, frameworks, build tools, infrastructure, structure, architecture, and health from persisted API data.
 5. If AI is enabled, generate a summary from snapshot facts.
 
-The API returns the latest stack analysis and snapshot only; it does not expose analysis history or a background job status. Analysis stays pending in the UI until the synchronous request completes. The repository list omits import timestamps, so the dashboard sorts by the backend update field without displaying a timestamp it cannot verify.
+Starting analysis queues a background job. The repository page polls for status and lists saved runs. Open a completed report to inspect its evidence or compare it with another run. Copy the report URL to share the saved result.

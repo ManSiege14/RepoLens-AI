@@ -1,102 +1,69 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
-import { analyzeImportedRepositoryAction } from "@/lib/api/actions";
+import { useEffect, useState, useTransition } from "react";
+import { enqueue, history, type Run } from "@/lib/api/runs";
 import { Button } from "@/components/ui/Button";
-import { Alert } from "@/components/ui/Alert";
-import { TagList } from "@/components/ui/TagList";
-import { uniqueSorted } from "@/lib/format";
-import type { RepositoryAnalysisResponse } from "@/lib/api/types";
 
-interface AnalyzeRepositoryButtonProps {
+export function AnalyzeRepositoryButton({repositoryId, hasExistingAnalysis}: {
   repositoryId: string;
-  htmlUrl: string;
   hasExistingAnalysis: boolean;
-}
-
-export function AnalyzeRepositoryButton({
-  repositoryId,
-  htmlUrl,
-  hasExistingAnalysis,
-}: AnalyzeRepositoryButtonProps) {
+}) {
   const router = useRouter();
-  const [error, setError] = useState<string | undefined>();
-  const [result, setResult] = useState<RepositoryAnalysisResponse | undefined>();
-  const [isPending, startTransition] = useTransition();
+  const [runs, setRuns] = useState<Run[]>([]);
+  const [error, setError] = useState("");
+  const [generation, refresh] = useState(0);
+  const [pending, start] = useTransition();
+  const active = runs.some(run => ["QUEUED", "RUNNING"].includes(run.status));
 
-  function handleAnalyze() {
-    setError(undefined);
-    setResult(undefined);
-
-    startTransition(async () => {
-      const response = await analyzeImportedRepositoryAction(htmlUrl, repositoryId);
-
-      if (!response.ok) {
-        setError(response.message);
+  useEffect(() => {
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout>;
+    let sawActive = generation > 0;
+    async function load() {
+      const result = await history(repositoryId).catch(() => ({ok: false as const, message: "Could not load history."}));
+      if (cancelled) return;
+      if (!result.ok) {
+        setError(result.message);
         return;
       }
+      setError("");
+      setRuns(result.runs);
+      if (result.runs.some(run => ["QUEUED", "RUNNING"].includes(run.status))) {
+        sawActive = true;
+        timer = setTimeout(load, 3000);
+      } else if (sawActive) {
+        router.refresh();
+      }
+    }
+    void load();
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [repositoryId, generation, router]);
 
-      setResult(response.data.analysis);
-      router.refresh();
+  function analyze() {
+    start(async () => {
+      try {
+        const result = await enqueue(repositoryId);
+        if (!result.ok) setError(result.message);
+        else refresh(value => value + 1);
+      } catch {
+        setError("Could not queue analysis.");
+      }
     });
   }
-
-  return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-3">
-        <Button type="button" onClick={handleAnalyze} isLoading={isPending}>
-          {isPending
-            ? "Analyzing…"
-            : hasExistingAnalysis
-              ? "Re-run analysis"
-              : "Analyze repository"}
-        </Button>
-        <p className="max-w-xl text-xs text-muted">
-          Clones the stored GitHub URL on the backend. This can take a minute for large
-          repositories. Existing results are overwritten.
-        </p>
-      </div>
-
-      {error && (
-        <Alert tone="error" title="Analysis failed">
-          {error}
-        </Alert>
-      )}
-
-      {result && (
-        <Alert tone="success" title="Stack analysis completed">
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            <div>
-              <p className="mb-1 text-xs uppercase tracking-wide text-accent/80">
-                Languages
-              </p>
-              <TagList values={uniqueSorted(result.languages)} category="language" />
-            </div>
-            <div>
-              <p className="mb-1 text-xs uppercase tracking-wide text-accent/80">
-                Frameworks
-              </p>
-              <TagList values={uniqueSorted(result.frameworks)} category="framework" />
-            </div>
-            <div>
-              <p className="mb-1 text-xs uppercase tracking-wide text-accent/80">
-                Build tools
-              </p>
-              <TagList values={uniqueSorted(result.buildTools)} category="build-tool" />
-            </div>
-            <div>
-              <p className="mb-1 text-xs uppercase tracking-wide text-accent/80">
-                Infrastructure
-              </p>
-              <TagList
-                values={uniqueSorted(result.infrastructure)}
-                category="infrastructure"
-              />
-            </div>
-          </div>
-        </Alert>
-      )}
-    </div>
-  );
+  return <section className="space-y-3 rounded-lg border border-border p-4">
+    <h2 className="font-semibold">Analysis history</h2>
+    <Button onClick={analyze} disabled={active || pending}>
+        {active ? "Analysis in progress" : runs[0]?.status === "FAILED" ? "Retry analysis" : hasExistingAnalysis ? "Re-run analysis" : "Analyze repository"}
+    </Button>
+    {error && <p role="alert">{error} <button className="underline" onClick={() => refresh(n => n + 1)}>Refresh history</button></p>}
+    <ul aria-live="polite" className="space-y-2 text-sm">
+      {runs.map(run => <li key={run.id}>
+        {new Date(run.created_at).toLocaleString()} · {run.status.toLowerCase()}{" "}
+        {run.available && run.commit_sha && <Link className="text-accent underline" href={`/reports/${run.id}`}>Report · {run.commit_sha.slice(0, 8)}</Link>}
+        {run.failure_message && <span> · {run.failure_message}</span>}
+      </li>)}
+    </ul>
+  </section>;
 }

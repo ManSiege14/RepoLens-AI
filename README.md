@@ -15,7 +15,15 @@ Open your Vercel deployment or [the local dashboard](http://localhost:3000) afte
 | 3. Re-run | Click **Re-run analysis** on an analyzed repository. | RepoLens scans the current repository and displays the latest saved analysis. |
 | 4. Summarize | Click **Generate AI summary** after analysis finishes. | With Gemini configured, the page displays a summary, strengths, concerns, and recommendations based on the snapshot. |
 
-The catalog supports searching and filtering by owner, language, and visibility. Analysis runs synchronously and can take longer for larger repositories. The API exposes the latest analysis and snapshot for each repository.
+The catalog supports searching and filtering by owner, language, and visibility. Starting an analysis from the repository page queues a background job. You can leave the page and return to see its status. If a job fails, start another run from the same page.
+
+### Review and share a scan
+
+Open **Analysis history** on a repository and select a completed run. Its report records the scanned Git commit, completion time, technology stack and health findings. Evidence links open the matching files at that exact commit. Share the report by copying its page URL.
+
+When a previous completed run exists, the report shows added and removed findings and the change in health score. Use **Compare against** to select another completed run from that repository. To try it on a project you control, scan it, commit a workflow under `.github/workflows/`, then scan again and open the new report.
+
+History starts with the first scan after the history feature is deployed. Previously imported repositories keep their latest results. The next scan creates their first commit-linked report.
 
 ## How it works
 
@@ -101,6 +109,9 @@ See the [Vercel Git deployment guide](https://vercel.com/docs/git), [root direct
 | POST | `/api/repositories/import` | Import a public repository using `url` |
 | GET | `/api/repositories/{id}` | Repository details and latest analysis |
 | POST | `/api/analysis` | Analyze an imported repository using `repositoryUrl` |
+| POST | `/api/repositories/{id}/runs` | Queue analysis or return the existing active job |
+| GET | `/api/repositories/{id}/runs` | List run IDs, timestamps, statuses and commit SHAs |
+| GET | `/api/reports/{id}` | Read the saved report for a completed run |
 | GET | `/api/ai/status` | Provider availability |
 | POST | `/api/ai/summary` | Generate a summary using `repositoryId` |
 

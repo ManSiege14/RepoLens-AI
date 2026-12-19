@@ -26,6 +26,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.AccessDeniedException;
+import java.nio.file.LinkOption;
+import java.nio.file.attribute.DosFileAttributeView;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.Comparator;
@@ -82,6 +85,16 @@ public class DefaultRepositoryAnalysisService
 
     @Override
     public RepositoryAnalysis analyze(String repositoryUrl) {
+        return analyze(repositoryUrl, (repository, path, stack, snapshot, facts) -> {});
+    }
+
+    @FunctionalInterface
+    public interface CompletedScan {
+        void record(GitRepository repository, ScannedRepository scanned, RepositoryAnalysis stack,
+                    RepositorySnapshot snapshot, RepositorySnapshotAnalysis facts);
+    }
+
+    public RepositoryAnalysis analyze(String repositoryUrl, CompletedScan completed) {
 
         Path repositoryPath =
                 repositoryCloner.cloneRepository(repositoryUrl);
@@ -180,6 +193,7 @@ public class DefaultRepositoryAnalysisService
             analysisEntity.setLanguages(analysis.languages());
 
             repositoryAnalysisRepository.save(analysisEntity);
+            completed.record(repository, scannedRepository, analysis, snapshot, snapshotAnalysis);
 
             return analysis;
 
@@ -195,27 +209,30 @@ public class DefaultRepositoryAnalysisService
             return;
         }
 
-       try (var paths = Files.walk(repositoryPath)) {
-
-    paths.sorted(Comparator.reverseOrder())
-            .forEach(path -> {
-                try {
-                    Files.deleteIfExists(path);
-                } catch (IOException e) {
-                    log.warn(
-                            "Failed to delete temporary repository path: {}",
-                            path,
-                            e
-                    );
-                }
-            });
-
-} catch (IOException e) {
+        try (var paths = Files.walk(repositoryPath)) {
+            paths.sorted(Comparator.reverseOrder()).forEach(this::deleteTemporaryPath);
+        } catch (IOException e) {
             log.warn(
                     "Failed to clean temporary repository directory: {}",
                     repositoryPath,
                     e
             );
+        }
+    }
+
+    private void deleteTemporaryPath(Path path) {
+        try {
+            try {
+                Files.deleteIfExists(path);
+            } catch (AccessDeniedException e) {
+                // JGit marks pack files read-only on Windows.
+                var attributes = Files.getFileAttributeView(path, DosFileAttributeView.class, LinkOption.NOFOLLOW_LINKS);
+                if (attributes == null || !attributes.readAttributes().isReadOnly()) throw e;
+                attributes.setReadOnly(false);
+                Files.deleteIfExists(path);
+            }
+        } catch (IOException e) {
+            log.warn("Failed to delete temporary repository path: {}", path, e);
         }
     }
 }

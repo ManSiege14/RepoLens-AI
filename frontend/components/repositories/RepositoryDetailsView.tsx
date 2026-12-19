@@ -63,7 +63,6 @@ export function RepositoryDetailsView({
 
       <AnalyzeRepositoryButton
         repositoryId={repository.id}
-        htmlUrl={repository.htmlUrl}
         hasExistingAnalysis={analyzed}
       />
 

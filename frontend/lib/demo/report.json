@@ -1,0 +1,116 @@
+{
+  "id": "c749d05b-1599-4ecf-8be5-e40c487839bd",
+  "repository_id": "f60bb595-491f-4ccd-9ca9-7e64b723046e",
+  "commit_sha": "437359f4f04a5c81be6cd6c346191bd2793a6cd0",
+  "completed_at": "2026-12-19T13:27:29.048+00:00",
+  "payload": {
+    "url": "https://github.com/OmkarManwacharya/InterviewAI-Frontend",
+    "stack": {
+      "languages": [
+        "JAVASCRIPT"
+      ],
+      "buildTools": [
+        "NPM"
+      ],
+      "frameworks": [
+        "REACT"
+      ],
+      "infrastructure": []
+    },
+    "evidence": {
+      "NPM": [
+        "package.json"
+      ],
+      "REACT": [
+        "package.json"
+      ],
+      "README": [
+        "README.md"
+      ],
+      "JAVASCRIPT": [
+        "eslint.config.js",
+        "tailwind.config.js",
+        "vite.config.js",
+        "postcss.config.js"
+      ]
+    },
+    "snapshot": {
+      "health": {
+        "grade": "FAIR",
+        "score": 60,
+        "findings": [
+          {
+            "points": 20,
+            "message": "Repository contains a README.",
+            "category": "Documentation"
+          },
+          {
+            "points": 0,
+            "message": "Repository does not contain a recognised license file.",
+            "category": "License"
+          },
+          {
+            "points": 0,
+            "message": "No GitHub Actions workflow detected.",
+            "category": "CI/CD"
+          },
+          {
+            "points": 0,
+            "message": "No Docker configuration detected.",
+            "category": "Infrastructure"
+          },
+          {
+            "points": 10,
+            "message": "A recognised build tool was detected.",
+            "category": "Build System"
+          },
+          {
+            "points": 10,
+            "message": "Programming languages were detected.",
+            "category": "Languages"
+          },
+          {
+            "points": 10,
+            "message": "A recognised architecture was detected.",
+            "category": "Architecture"
+          },
+          {
+            "points": 10,
+            "message": "Repository contains source files.",
+            "category": "Structure"
+          }
+        ]
+      },
+      "languages": [
+        "JAVASCRIPT"
+      ],
+      "structure": {
+        "totalFiles": 31,
+        "sourceFiles": 4,
+        "totalDirectories": 17,
+        "configurationFiles": 1,
+        "documentationFiles": 1
+      },
+      "buildTools": [
+        "NPM"
+      ],
+      "architecture": {
+        "evidence": [
+          {
+            "signal": "frontend-indicators",
+            "explanation": "Frontend project indicators such as package.json, component directories, or frontend build configuration were detected."
+          }
+        ],
+        "primaryArchitecture": "FRONTEND",
+        "detectedArchitectures": [
+          "FRONTEND"
+        ]
+      },
+      "dockerPresent": false,
+      "readmePresent": true,
+      "licensePresent": false,
+      "githubActionsPresent": false
+    },
+    "repository": "OmkarManwacharya/InterviewAI-Frontend"
+  }
+}

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Button } from "@/components/ui/Button";
 
 export default function ErrorPage({
@@ -17,6 +18,7 @@ export default function ErrorPage({
       <Button className="mt-6" onClick={() => reset()}>
         Try again
       </Button>
+      <Link href="/demo" className="mt-4 text-sm text-accent underline">Explore the saved example report</Link>
     </main>
   );
 }

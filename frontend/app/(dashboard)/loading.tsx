@@ -1,5 +1,3 @@
-import { DashboardSkeleton } from "@/components/ui/LoadingSkeleton";
+import { LiveServiceLoading } from "@/components/layout/LiveServiceLoading";
 
-export default function DashboardLoading() {
-  return <DashboardSkeleton />;
-}
+export default LiveServiceLoading;

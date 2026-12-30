@@ -1,4 +1,5 @@
 import type { ErrorResponse } from "./types";
+import { fetchWithReadRetry } from "./read-retry";
 
 export class ApiError extends Error {
   readonly status: number;
@@ -51,20 +52,19 @@ export async function apiFetch<T>(
   const url = `${baseUrl}${path.startsWith("/") ? path : `/${path}`}`;
 
   let response: Response;
+  const deadline = AbortSignal.timeout(timeoutMs);
+  const signal = init?.signal ? AbortSignal.any([init.signal, deadline]) : deadline;
 
   try {
-    response = await fetch(url, {
+    response = await fetchWithReadRetry(url, {
       ...init,
-      signal: init?.signal
-        ? AbortSignal.any([init.signal, AbortSignal.timeout(timeoutMs)])
-        : AbortSignal.timeout(timeoutMs),
       headers: {
         Accept: "application/json",
         ...(init?.body ? { "Content-Type": "application/json" } : {}),
         ...init?.headers,
       },
       cache: "no-store",
-    });
+    }, signal);
   } catch (error) {
     const timedOut = error instanceof DOMException && error.name === "TimeoutError";
     throw new ApiError(

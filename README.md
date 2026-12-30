@@ -6,6 +6,14 @@ RepoLens AI turns a public GitHub URL into a repository profile. Import a projec
 
 ## Demo walkthrough
 
+The home page offers **Explore example report**, which reads a genuine saved analysis
+bundled with the frontend, and **Try live analysis**, which opens `/dashboard`.
+The example at `/demo` is statically generated and makes no requests to Render,
+GitHub or Gemini. Its repository, Git commit and analysis date identify the saved scan.
+Live analysis may take about a minute to start on the free backend. Temporary read
+failures are retried once, within the original request timeout. Write operations
+such as imports, scans and summary generation require an explicit user action.
+
 Open your Vercel deployment or [the local dashboard](http://localhost:3000) after setup. Use a small public repository such as `https://github.com/octocat/Hello-World` for a quick walkthrough.
 
 | Step | What to do | What to look for |

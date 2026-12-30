@@ -19,6 +19,7 @@ export default async function DashboardPage() {
         <PageHeader />
         <Alert tone="warning" title="Service unavailable">
           The service is not configured yet. Please check again later.
+          <Link href="/demo" className="mt-3 block text-accent underline">Explore example report</Link>
         </Alert>
       </div>
     );
@@ -33,8 +34,9 @@ export default async function DashboardPage() {
     return (
       <div className="space-y-6">
         <PageHeader />
-        <Alert tone="error" title="Failed to load dashboard">
-          {toErrorMessage(stats.reason)}
+        <Alert tone="warning" title="The live service is temporarily unavailable">
+          <p>You can explore a saved analysis now and try the live service again later.</p>
+          <Link href="/demo" className="mt-3 inline-block font-medium text-accent underline">Explore example report</Link>
           <RetryDashboardButton />
         </Alert>
       </div>

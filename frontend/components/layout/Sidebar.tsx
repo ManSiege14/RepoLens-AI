@@ -6,7 +6,8 @@ import { cn } from "@/lib/utils";
 import type { AiStatusResponse } from "@/lib/api/types";
 
 const navItems = [
-  { href: "/", label: "Dashboard", icon: DashboardIcon },
+  { href: "/dashboard", label: "Dashboard", icon: DashboardIcon },
+  { href: "/demo", label: "Example report", icon: RepositoriesIcon },
   { href: "/repositories", label: "Repositories", icon: RepositoriesIcon },
   { href: "/ai", label: "AI status", icon: AiIcon },
 ] as const;
@@ -55,10 +56,7 @@ export function Sidebar({ isOpen, onClose, aiStatus }: SidebarProps) {
 
         <nav className="flex-1 space-y-1 px-3 py-4">
           {navItems.map(({ href, label, icon: Icon }) => {
-            const isActive =
-              href === "/"
-                ? pathname === "/"
-                : pathname === href || pathname.startsWith(`${href}/`);
+            const isActive = pathname === href || pathname.startsWith(`${href}/`);
 
             return (
               <Link
